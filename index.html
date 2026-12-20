@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preparatório Guarda Municipal — Italva</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .status { font-size: 0.85rem; color: var(--muted); }
+    .btn {
+      background: var(--accent);
+      color: #062033;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .tab {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab.active {
+      background: var(--accent);
+      color: #062033;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .alt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .alt.correta { border-color: var(--ok); background: rgba(34, 197, 94, 0.14); }
+    .alt.errada { border-color: var(--err); background: rgba(239, 68, 68, 0.14); }
+    .explicacao {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #e0f2fe;
+      font-size: 0.92rem;
+    }
+    #editor-painel { display: none; }
+    #editor-painel.aberto { display: block; }
+    textarea {
+      width: 100%;
+      min-height: 280px;
+      background: #020617;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+    }
+    .acoes-editor { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .msg { margin-top: 8px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 id="titulo-app">Preparatório Guarda Municipal — Italva</h1>
+        <div class="status" id="status-fonte">Carregando dados...</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn secondary" id="btn-recarregar" type="button">Atualizar</button>
+        <button class="btn" id="btn-editor" type="button">Editar JSON</button>
+      </div>
+    </header>
+
+    <section class="card" id="editor-painel">
+      <strong>Editor rápido de <code>dados.json</code></strong>
+      <p class="status">Altere questões aqui, valide, salve no navegador ou baixe o <code>dados.json</code> para enviar ao GitHub.</p>
+      <textarea id="json-textarea" spellcheck="false"></textarea>
+      <div class="acoes-editor">
+        <button class="btn" id="btn-aplicar" type="button">Aplicar e salvar local</button>
+        <button class="btn secondary" id="btn-baixar" type="button">Baixar dados.json</button>
+        <button class="btn secondary" id="btn-limpar-local" type="button">Limpar cache local</button>
+      </div>
+      <div class="msg" id="msg-editor"></div>
+    </section>
+
+    <nav class="tabs" id="abas-capitulos" aria-label="Capítulos"></nav>
+    <main id="conteudo-questoes"></main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "preparatorio_italva_dados_v1";
+
+    const DADOS_FALLBACK = {
+      titulo: "Preparatório Guarda Municipal — Italva",
+      capitulos: [
+        {
+          id: "cap-1",
+          nome: "Direito Constitucional",
+          questoes: [
+            {
+              enunciado: "Exemplo: qual é a função principal da Guarda Municipal prevista na Constituição Federal?",
+              alternativas: [
+                "A) Proteção de bens, serviços e instalações do município",
+                "B) Investigação criminal exclusiva da União",
+                "C) Julgamento de processos administrativos",
+                "D) Fiscalização aduaneira de fronteiras"
+              ],
+              gabarito: "A",
+              explicacao: "Art. 144, § 8º da CF/88: os municípios podem constituir guardas municipais destinadas à proteção de seus bens, serviços e instalações."
+            }
+          ]
+        }
+      ]
+    };
+
+    let estado = { dados: DADOS_FALLBACK, capIdx: 0 };
+
+    function letraAlternativa(texto, idx) {
+      const match = String(texto || "").trim().match(/^([A-Da-d])[\)\.\-]/);
+      if (match) return match[1].toUpperCase();
+      return ["A", "B", "C", "D", "E"][idx] || "";
+    }
+
+    function renderizar() {
+      const { dados, capIdx } = estado;
+      document.title = dados.titulo || "Preparatório";
+      document.getElementById("titulo-app").textContent = dados.titulo || "Preparatório";
+
+      const caps = Array.isArray(dados.capitulos) && dados.capitulos.length
+        ? dados.capitulos
+        : DADOS_FALLBACK.capitulos;
+      const capAtual = caps[Math.min(capIdx, caps.length - 1)];
+
+      const abasEl = document.getElementById("abas-capitulos");
+      abasEl.innerHTML = "";
+      caps.forEach((cap, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab" + (i === capIdx ? " active" : "");
+        btn.textContent = cap.nome || `Capítulo ${i + 1}`;
+        btn.onclick = () => {
+          estado.capIdx = i;
+          renderizar();
+        };
+        abasEl.appendChild(btn);
+      });
+
+      const mainEl = document.getElementById("conteudo-questoes");
+      mainEl.innerHTML = "";
+      const questoes = Array.isArray(capAtual.questoes) ? capAtual.questoes : [];
+
+      questoes.forEach((q, qIdx) => {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const p = document.createElement("p");
+        p.innerHTML = `<strong>Questão ${qIdx + 1}:</strong> ${q.enunciado || ""}`;
+        card.appendChild(p);
+
+        const exp = document.createElement("div");
+        exp.className = "explicacao";
+        exp.style.display = "none";
+        exp.textContent = `Gabarito: ${q.gabarito || ""} — ${q.explicacao || ""}`;
+
+        (q.alternativas || []).forEach((altTexto, aIdx) => {
+          const letra = letraAlternativa(altTexto, aIdx);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "alt";
+          btn.textContent = altTexto;
+          btn.onclick = () => {
+            card.querySelectorAll(".alt").forEach(el => el.classList.remove("correta", "errada"));
+            const gabarito = String(q.gabarito || "").trim().toUpperCase();
+            if (letra === gabarito) {
+              btn.classList.add("correta");
+            } else {
+              btn.classList.add("errada");
+            }
+            exp.style.display = "block";
+          };
+          card.appendChild(btn);
+        });
+
+        card.appendChild(exp);
+        mainEl.appendChild(card);
+      });
+
+      document.getElementById("json-textarea").value = JSON.stringify(dados, null, 2);
+    }
+
+    async function carregarDados(priorizarLocal = false) {
+      const statusEl = document.getElementById("status-fonte");
+      if (priorizarLocal) {
+        const salvo = localStorage.getItem(STORAGE_KEY);
+        if (salvo) {
+          try {
+            estado.dados = JSON.parse(salvo);
+            statusEl.textContent = "Fonte: rascunho local (localStorage)";
+            renderizar();
+            return;
+          } catch (_) {}
+        }
+      }
+
+      try {
+        const resp = await fetch("./dados.json", { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        estado.dados = json;
+        estado.capIdx = 0;
+        statusEl.textContent = "Fonte: ./dados.json (GitHub Pages)";
+      } catch (err) {
+        const salvo = localStorage.getItem(STORAGE_KEY);
+        if (salvo) {
+          try {
+            estado.dados = JSON.parse(salvo);
+            statusEl.textContent = "Fonte: rascunho local (sem dados.json no servidor)";
+          } catch (_) {
+            estado.dados = DADOS_FALLBACK;
+            statusEl.textContent = "Fonte: exemplo local (adicione dados.json no repositório)";
+          }
+        } else {
+          estado.dados = DADOS_FALLBACK;
+          statusEl.textContent = "Fonte: exemplo local (adicione dados.json no repositório)";
+        }
+      }
+      renderizar();
+    }
+
+    document.getElementById("btn-recarregar").onclick = () => carregarDados(false);
+    document.getElementById("btn-editor").onclick = () => {
+      document.getElementById("editor-painel").classList.toggle("aberto");
+    };
+
+    document.getElementById("btn-aplicar").onclick = () => {
+      const msg = document.getElementById("msg-editor");
+      try {
+        const parsed = JSON.parse(document.getElementById("json-textarea").value);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        estado.dados = parsed;
+        estado.capIdx = 0;
+        document.getElementById("status-fonte").textContent = "Fonte: rascunho local (envie dados.json ao GitHub para publicar)";
+        msg.style.color = "var(--ok)";
+        msg.textContent = "JSON válido! Aplicado e salvo no navegador.";
+        renderizar();
+      } catch (e) {
+        msg.style.color = "var(--err)";
+        msg.textContent = "Erro de JSON: " + e.message;
+      }
+    };
+
+    document.getElementById("btn-baixar").onclick = () => {
+      const msg = document.getElementById("msg-editor");
+      const raw = document.getElementById("json-textarea").value;
+      try {
+        JSON.parse(raw);
+      } catch (e) {
+        msg.style.color = "var(--err)";
+        msg.textContent = "Corrija o JSON antes de baixar: " + e.message;
+        return;
+      }
+      const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "dados.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      msg.style.color = "var(--ok)";
+      msg.textContent = "Arquivo dados.json baixado.";
+    };
+
+    document.getElementById("btn-limpar-local").onclick = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("msg-editor").style.color = "var(--muted)";
+      document.getElementById("msg-editor").textContent = "Cache local removido. Recarregando do servidor...";
+      carregarDados(false);
+    };
+
+    document.addEventListener("DOMContentLoaded", () => carregarDados(true));
+  </script>
+</body>
+</html>
